@@ -17,10 +17,14 @@ export default function LoginPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl font-headline">Login</CardTitle>
-            <CardDescription>Enter your phone number to receive an OTP.</CardDescription>
+            <CardDescription>Enter your details to receive an OTP.</CardDescription>
           </CardHeader>
           <CardContent>
             <form className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">Name</Label>
+                <Input id="name" type="text" placeholder="Your Name" required />
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="phone">Phone Number</Label>
                 <Input id="phone" type="tel" placeholder="+91 98765 43210" required />
