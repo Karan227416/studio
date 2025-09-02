@@ -17,7 +17,7 @@ export default function LoginPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl font-headline">Login</CardTitle>
-            <CardDescription>Enter your details to receive an OTP.</CardDescription>
+            <CardDescription>Enter your details to sign in.</CardDescription>
           </CardHeader>
           <CardContent>
             <form className="space-y-4">
@@ -31,7 +31,7 @@ export default function LoginPage() {
               </div>
               <Link href="/dashboard" className="w-full">
                 <Button className="w-full">
-                  Send OTP
+                  Sign in
                 </Button>
               </Link>
             </form>
