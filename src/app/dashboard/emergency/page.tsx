@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Siren, Bot, Activity, ShieldAlert, MapPin, Ambulance } from "lucide-react";
+import { Siren, Bot, Activity, ShieldAlert, MapPin, Ambulance, UserPlus, Pencil, Phone, User } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,11 +13,24 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { emergencyTriageAndGuidance, type EmergencyTriageAndGuidanceOutput } from "@/ai/flows/emergency-triage-and-guidance";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 
-const formSchema = z.object({
+const triageFormSchema = z.object({
   situationDescription: z.string().min(10, "Please describe the situation in at least 10 characters."),
   medicalHistory: z.string().optional(),
 });
+
+const contactFormSchema = z.object({
+  name: z.string().min(1, "Name is required."),
+  phone: z.string().min(10, "Please enter a valid phone number."),
+});
+
+type Contact = {
+  id: number;
+  name: string;
+  phone: string;
+};
 
 export default function EmergencyPage() {
   const [result, setResult] = useState<EmergencyTriageAndGuidanceOutput | null>(null);
@@ -26,9 +39,21 @@ export default function EmergencyPage() {
   const [location, setLocation] = useState<string>("");
   const [locationError, setLocationError] = useState<string | null>(null);
 
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+  const [contacts, setContacts] = useState<Contact[]>([
+      { id: 1, name: "Spouse", phone: "+91 9876543210" },
+      { id: 2, name: "Daughter", phone: "+91 8765432109" },
+  ]);
+  const [isContactDialogOpen, setContactDialogOpen] = useState(false);
+  const [editingContact, setEditingContact] = useState<Contact | null>(null);
+
+  const triageForm = useForm<z.infer<typeof triageFormSchema>>({
+    resolver: zodResolver(triageFormSchema),
     defaultValues: { situationDescription: "", medicalHistory: "" },
+  });
+  
+  const contactForm = useForm<z.infer<typeof contactFormSchema>>({
+    resolver: zodResolver(contactFormSchema),
+    defaultValues: { name: "", phone: "" },
   });
 
   const handleGetLocation = () => {
@@ -46,7 +71,7 @@ export default function EmergencyPage() {
     }
   };
 
-  async function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onTriageSubmit(values: z.infer<typeof triageFormSchema>) {
     setIsLoading(true);
     setResult(null);
     setError(null);
@@ -64,6 +89,27 @@ export default function EmergencyPage() {
     }
   }
 
+  const openAddContactDialog = () => {
+    setEditingContact(null);
+    contactForm.reset({ name: "", phone: "" });
+    setContactDialogOpen(true);
+  }
+
+  const openEditContactDialog = (contact: Contact) => {
+    setEditingContact(contact);
+    contactForm.reset(contact);
+    setContactDialogOpen(true);
+  }
+
+  const onContactSubmit = (values: z.infer<typeof contactFormSchema>) => {
+    if (editingContact) {
+      setContacts(contacts.map(c => c.id === editingContact.id ? { ...c, ...values } : c));
+    } else {
+      setContacts([...contacts, { ...values, id: Date.now() }]);
+    }
+    setContactDialogOpen(false);
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex items-start gap-4">
@@ -79,48 +125,85 @@ export default function EmergencyPage() {
       </div>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <Card className="border-destructive">
-          <CardHeader>
-            <CardTitle className="text-destructive">Emergency Input</CardTitle>
-            <CardDescription>
-              This is not a substitute for professional medical advice. If this is a life-threatening emergency, call your local emergency number immediately.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <FormField control={form.control} name="situationDescription" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Describe the Situation</FormLabel>
-                      <FormControl><Textarea placeholder="e.g., 'A person has collapsed and is not responding. They seem to be breathing.'" className="min-h-[120px]" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField control={form.control} name="medicalHistory" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Relevant Medical History (Optional)</FormLabel>
-                      <FormControl><Textarea placeholder="e.g., 'History of heart disease, diabetic.'" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormItem>
-                    <FormLabel>Location (Optional)</FormLabel>
-                    <div className="flex gap-2">
-                        <Input value={location} placeholder="Latitude, Longitude" readOnly/>
-                        <Button type="button" variant="outline" onClick={handleGetLocation}><MapPin className="w-4 h-4 mr-2" /> Get</Button>
-                    </div>
-                    {locationError && <p className="text-sm font-medium text-destructive">{locationError}</p>}
-                </FormItem>
+        <div className="space-y-8">
+          <Card className="border-destructive">
+            <CardHeader>
+              <CardTitle className="text-destructive">Emergency Input</CardTitle>
+              <CardDescription>
+                This is not a substitute for professional medical advice. If this is a life-threatening emergency, call your local emergency number immediately.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Form {...triageForm}>
+                <form onSubmit={triageForm.handleSubmit(onTriageSubmit)} className="space-y-6">
+                  <FormField control={triageForm.control} name="situationDescription" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Describe the Situation</FormLabel>
+                        <FormControl><Textarea placeholder="e.g., 'A person has collapsed and is not responding. They seem to be breathing.'" className="min-h-[120px]" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField control={triageForm.control} name="medicalHistory" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Relevant Medical History (Optional)</FormLabel>
+                        <FormControl><Textarea placeholder="e.g., 'History of heart disease, diabetic.'" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormItem>
+                      <FormLabel>Location (Optional)</FormLabel>
+                      <div className="flex gap-2">
+                          <Input value={location} placeholder="Latitude, Longitude" readOnly/>
+                          <Button type="button" variant="outline" onClick={handleGetLocation}><MapPin className="w-4 h-4 mr-2" /> Get</Button>
+                      </div>
+                      {locationError && <p className="text-sm font-medium text-destructive">{locationError}</p>}
+                  </FormItem>
 
-                <Button type="submit" variant="destructive" disabled={isLoading} className="w-full">
-                  {isLoading ? "Assessing..." : "Get Emergency Guidance"}
+                  <Button type="submit" variant="destructive" disabled={isLoading} className="w-full">
+                    {isLoading ? "Assessing..." : "Get Emergency Guidance"}
+                  </Button>
+                </form>
+              </Form>
+            </CardContent>
+          </Card>
+
+          <Card>
+             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                <div>
+                    <CardTitle>Emergency Contacts</CardTitle>
+                    <CardDescription>Your trusted contacts for emergency situations.</CardDescription>
+                </div>
+                <Button size="icon" variant="outline" onClick={openAddContactDialog}>
+                    <UserPlus className="h-4 w-4" />
+                    <span className="sr-only">Add Contact</span>
                 </Button>
-              </form>
-            </Form>
-          </CardContent>
-        </Card>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {contacts.map(contact => (
+                    <div key={contact.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                        <div className="flex items-center gap-4">
+                           <div className="p-2 bg-primary/10 rounded-full">
+                               <User className="w-5 h-5 text-primary"/>
+                           </div>
+                           <div>
+                                <p className="font-semibold">{contact.name}</p>
+                                <p className="text-sm text-muted-foreground">{contact.phone}</p>
+                           </div>
+                        </div>
+                        <Button variant="ghost" size="icon" onClick={() => openEditContactDialog(contact)}>
+                            <Pencil className="w-4 h-4"/>
+                            <span className="sr-only">Edit Contact</span>
+                        </Button>
+                    </div>
+                ))}
+                {contacts.length === 0 && (
+                    <p className="text-sm text-muted-foreground text-center py-4">No contacts added yet.</p>
+                )}
+            </CardContent>
+          </Card>
+        </div>
         
         <Card className="bg-card">
           <CardHeader className="flex flex-row items-center gap-4 space-y-0">
@@ -162,6 +245,44 @@ export default function EmergencyPage() {
           </CardContent>
         </Card>
       </div>
+
+       <Dialog open={isContactDialogOpen} onOpenChange={setContactDialogOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <Form {...contactForm}>
+             <form onSubmit={contactForm.handleSubmit(onContactSubmit)}>
+              <DialogHeader>
+                <DialogTitle>{editingContact ? 'Edit Contact' : 'Add New Contact'}</DialogTitle>
+                <DialogDescription>
+                  {editingContact ? 'Update the details for your emergency contact.' : 'Add a new person to your emergency contacts list.'}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                <FormField control={contactForm.control} name="name" render={({ field }) => (
+                  <FormItem className="grid grid-cols-4 items-center gap-4">
+                    <FormLabel className="text-right">Name</FormLabel>
+                    <FormControl>
+                        <Input className="col-span-3" {...field} />
+                    </FormControl>
+                     <FormMessage className="col-start-2 col-span-3" />
+                  </FormItem>
+                )} />
+                 <FormField control={contactForm.control} name="phone" render={({ field }) => (
+                  <FormItem className="grid grid-cols-4 items-center gap-4">
+                    <FormLabel className="text-right">Phone</FormLabel>
+                    <FormControl>
+                        <Input className="col-span-3" {...field} />
+                    </FormControl>
+                    <FormMessage className="col-start-2 col-span-3" />
+                  </FormItem>
+                )} />
+              </div>
+              <DialogFooter>
+                <Button type="submit">{editingContact ? 'Save Changes' : 'Add Contact'}</Button>
+              </DialogFooter>
+              </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
